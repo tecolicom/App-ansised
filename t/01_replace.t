@@ -1,0 +1,49 @@
+use v5.14;
+use warnings;
+use utf8;
+use open IO => ':utf8', ':std';
+
+use Test::More;
+use Text::ANSI::Sed qw(ansi_replace);
+
+*R = \&ansi_replace;
+
+# without color, same as Perl's s///
+for my $c (
+    [ 'abc',  qr/b/,  'X', 0 ],
+    [ 'abcb', qr/b/,  'X', 1 ],
+    [ 'abc',  qr/x*/, '-', 1 ],
+    [ 'abc',  qr/^/,  '>', 0 ],
+    [ 'abc',  qr/$/,  '!', 0 ],
+    [ 'abc',  qr/b*/, '-', 1 ],
+    [ 'aba',  qr/(?=a)|a/, '-', 1 ],
+) {
+    my($t, $re, $r, $g) = @$c;
+    my $exp = $g ? ($t =~ s/$re/$r/gr) : ($t =~ s/$re/$r/r);
+    is R($t, $re, $r, global => $g), $exp, "plain: $t =~ s/$re/$r/" . ($g ? 'g' : '');
+}
+is R('foo bar', qr/(\w+)/, sub { "[$1]" }, global => 1), '[foo] [bar]', 'code ref with $1';
+is R('foo', qr/o/, sub { uc $& }, global => 1), 'fOO', 'code ref with $&';
+
+# with color: sequence at the start stays before, inner ones go after
+is R("\e[31m日本\e[m語", qr/日本語/, 'X'),      "\e[31mX\e[m", 'across color change';
+is R("\e[31mfoo\e[m", qr/foo/, 'X'),            "\e[31mX\e[m", 'whole colored word';
+is R("\e[31mfoo\e[m bar", qr/foo bar/, 'X'),    "\e[31mX\e[m", 'inner reset kept';
+is R("\e[31m3\e[m", qr/3/, 'X'),                "\e[31mX\e[m", 'digit after sequence';
+is R("\e[31m3\e[m", qr/1/, 'X'),                "\e[31m3\e[m", 'no match inside sequence';
+is R("a\e[31mfoo\e[mb", qr/x/, 'X'),            "a\e[31mfoo\e[mb", 'no match, unchanged';
+is R("\e[31mfoo\e[m", qr/^/, '> '),             "> \e[31mfoo\e[m", 'insert at ^';
+is R("\e[31mfoo\e[m", qr/$/, '!'),              "\e[31mfoo\e[m!", 'insert at $';
+is R("\e[31mfoo\e[m", qr/\b/, '|', global => 1), "|\e[31mfoo\e[m|", 'insert at \b';
+is R("\e[31mfoo\e[m", qr/o/, '0', global => 1),  "\e[31mf00\e[m", 'adjacent matches';
+is R("\e[31mab\e[m", qr/x*/, '-', global => 1),  "-\e[31ma-b\e[m-", 'empty matches';
+is R("\e]8;;http://x\e\\link\e]8;;\e\\", qr/link/, 'L'),
+    "\e]8;;http://x\e\\L\e]8;;\e\\", 'OSC 8 hyperlink';
+is R("e\x{301}x", qr/\X/, 'Y'), "Yx", '\X matches grapheme';
+
+is R("abc", qr/b/, 'X', count => \my $n), 'aXc', 'count: result';
+is $n, 1, 'count: 1';
+R("abc", qr/z/, 'X', count => \my $m);
+is $m, 0, 'count: 0';
+
+done_testing;
