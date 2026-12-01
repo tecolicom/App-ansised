@@ -40,6 +40,8 @@ is R("\e[31mab\e[m", qr/x*/, '-', global => 1),  "-\e[31ma-b\e[m-", 'empty match
 is R("\e]8;;http://x\e\\link\e]8;;\e\\", qr/link/, 'L'),
     "\e]8;;http://x\e\\L\e]8;;\e\\", 'OSC 8 hyperlink';
 is R("e\x{301}x", qr/\X/, 'Y'), "Yx", '\X matches grapheme';
+is R("\x{1F468}\x{200D}\x{1F469}x", qr/\X/, 'Y'), "Yx", '\X matches ZWJ sequence';
+is R("e\e[31m\x{301}\e[m!", qr/\X/, 'Y'), "Y\e[31m\e[m!", '\X over sequence inside grapheme';
 
 is R("abc", qr/b/, 'X', count => \my $n), 'aXc', 'count: result';
 is $n, 1, 'count: 1';

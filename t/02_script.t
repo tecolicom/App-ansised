@@ -42,6 +42,13 @@ ok "a\nb" =~ $s->{re}, 's flag';
 $s = parse_script('s/日本/X/');
 ok '日本語' =~ $s->{re}, 'non-ASCII pattern';
 
+$s = parse_script('s/a/[$d][$pat][$flag][$repl]/');
+'a' =~ $s->{re};
+is $s->{replacement}->(), '[][][][]', 'no access to internal variables';
+$s = parse_script('s/a/(defined $pat ? 1 : 0) . (defined $d ? 1 : 0)/e');
+'a' =~ $s->{re};
+is $s->{replacement}->(), '00', 'e flag: no access to internal variables';
+
 for my $bad ('y/a/b/', 's/a/b', 's/a/b/q', 's/(/x/', 'sxaxbx', 's a b ') {
     eval { parse_script($bad) };
     like $@, qr/^ansised: /, "reject $bad";

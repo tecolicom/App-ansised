@@ -130,6 +130,9 @@ supported.
 The pattern is a Perl regular expression.  The replacement is treated
 as a Perl double-quoted string, so C<$1>, C<$&>, C<\U> and C<\e> can
 be used in it.  Unlike L<sed(1)>, C<\1> and C<&> are not special.
+Write C<\$> and C<\@> to include C<$> and C<@> literally; otherwise
+they are interpolated as variables, and C<s/a/user@host/> produces
+C<user>.
 
     $ echo foo bar | ansised 's/(\w+)/\U$1/g'
     FOO BAR

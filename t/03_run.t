@@ -14,6 +14,7 @@ test option => q(-n -e 's/a/A/p'),     stdin => "a\nb\n",              expect =>
 test option => q(-e 's/a/A/p'),        stdin => "a\n",                 expect => "A\nA\n";
 test option => q(-e 's/$/!/'),         stdin => "a\nb",                expect => "a!\nb!";
 test option => q(-e 's/日本語/X/'),    stdin => "\e[31m日本\e[m語\n",  expect => "\e[31mX\e[m\n";
+test option => q(-e 's/a/日本/'),       stdin => "a\n",                 expect => "日本\n";
 
 is ansised('-e', 's/a/b', '/dev/null')->run->status, 2, "bad script";
 is ansised('--undefined', '/dev/null')->run->status, 2, "undefined option";

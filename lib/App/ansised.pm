@@ -112,14 +112,12 @@ sub parse_script {
 	// $fail->(_first_line($@));
 
     my $replacement = do {
-	no strict;
-	no warnings;
 	if ($f{e}) {
 	    $repl =~ s/\\($d)/$1/g;
-	    eval "sub { $repl }";
+	    _compile_code("sub { $repl }");
 	} else {
 	    $repl =~ /\0/ and $fail->("NUL in replacement");
-	    eval "sub { qq\0$repl\0 }";
+	    _compile_code("sub { qq\0$repl\0 }");
 	}
     } // $fail->(_first_line($@));
 
@@ -130,6 +128,9 @@ sub parse_script {
 	print       => !!$f{p},
     };
 }
+
+# Compile user code with no lexical variables of this file in scope.
+sub _compile_code { eval "package main; no strict; no warnings; $_[0]" }
 
 sub _first_line {
     my $msg = shift;
