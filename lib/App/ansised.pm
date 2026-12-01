@@ -4,6 +4,90 @@ our $VERSION = "0.01";
 use v5.14;
 use warnings;
 
+use Encode;
+use Pod::Usage;
+use Text::ANSI::Sed qw(ansi_replace);
+
+use Getopt::EX::Hashed 1.05; {
+
+    Getopt::EX::Hashed->configure(DEFAULT => [ is => 'rw' ]);
+
+    has expression => ' e =s@ ' , default => [];
+    has quiet      => ' n     ' ;
+    has help       => ' h     ' ;
+    has version    => ' v     ' ;
+
+    has '+help' => sub {
+	pod2usage
+	    -verbose  => 99,
+	    -sections => [ qw(SYNOPSIS VERSION) ];
+    };
+
+    has '+version' => sub {
+	print "Version: $VERSION\n";
+	exit;
+    };
+
+    has ARGV => default => [];
+    has '<>' => sub {
+	if ($_[0] =~ /^-{1,2}+(.+)/) {
+	    warn "Unknown option: $1\n";
+	    pod2usage();
+	}
+	push @{$_->ARGV}, $_[0];
+    };
+
+} no Getopt::EX::Hashed;
+
+sub run {
+    my $app = shift;
+    local @ARGV = map { utf8::is_utf8($_) ? $_ : decode('utf8', $_) } @_;
+
+    use Getopt::EX::Long qw(:DEFAULT ExConfigure Configure);
+    ExConfigure BASECLASS => [ __PACKAGE__, 'Getopt::EX' ];
+    Configure qw(bundling pass_through);
+    $app->getopt || pod2usage();
+    my @args = @{$app->ARGV};
+
+    my @source = @{$app->expression};
+    @source or @args or pod2usage();
+    @source or push @source, shift @args;
+    my @script = eval { map { parse_script($_) } @source };
+    if ($@) {
+	print STDERR $@;
+	return 2;
+    }
+
+    binmode STDOUT, ':raw';
+    @args or @args = ('-');
+    for my $file (@args) {
+	my $fh;
+	if ($file eq '-') {
+	    $fh = \*STDIN;
+	    binmode $fh, ':raw';
+	} elsif (not open $fh, '<:raw', $file) {
+	    warn "ansised: $file: $!\n";
+	    next;
+	}
+	while (my $line = <$fh>) {
+	    my $nl = $line =~ s/(\n)\z// ? $1 : '';
+	    my $text = eval { decode('UTF-8', $line, Encode::FB_CROAK) };
+	    if (not defined $text) {
+		warn "ansised: invalid UTF-8 at line $., passed through\n";
+		print $line, $nl unless $app->quiet;
+		next;
+	    }
+	    for my $s (@script) {
+		$text = ansi_replace($text, $s->{re}, $s->{replacement},
+				     global => $s->{global}, count => \my $n);
+		print encode('UTF-8', $text), $nl if $s->{print} and $n;
+	    }
+	    print encode('UTF-8', $text), $nl unless $app->quiet;
+	}
+    }
+    return 0;
+}
+
 sub parse_script {
     my $script = shift;
     my $fail = sub { die "ansised: $_[0]: $script\n" };
@@ -48,7 +132,7 @@ sub parse_script {
 sub _first_line {
     my $msg = shift;
     $msg =~ s/\n.*//s;
-    $msg =~ s/ at \(eval \d+\) line \d+.*//;
+    $msg =~ s/ at \S+ line \d+.*//;
     $msg;
 }
 
