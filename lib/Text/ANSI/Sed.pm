@@ -61,3 +61,85 @@ sub ansi_replace {
 }
 
 1;
+__END__
+
+=encoding utf-8
+
+=head1 NAME
+
+Text::ANSI::Sed - ANSI sequence aware text substitution
+
+=head1 SYNOPSIS
+
+    use Text::ANSI::Sed qw(ansi_replace);
+
+    $out = ansi_replace($text, qr/foo/, 'bar');
+    $out = ansi_replace($text, qr/(\w+)/, sub { "[$1]" }, global => 1);
+    $out = ansi_replace($text, qr/x/, 'y', count => \my $n);
+
+=head1 VERSION
+
+Version 0.01
+
+=head1 DESCRIPTION
+
+This module provides a substitution function for text containing ANSI
+terminal sequences.  It is the engine of the L<ansised> command.
+
+=head1 FUNCTIONS
+
+=over 4
+
+=item B<ansi_replace>(I<text>, I<regex>, I<replacement>, I<options>)
+
+Match I<regex> against I<text> with the ANSI sequences removed, and
+replace the matched part with I<replacement>.  Returns the resulting
+text, in any context.
+
+I<replacement> is either a string, used as is, or a code reference.
+The code reference is called right after each match, so C<$1>, C<$&>,
+C<@->, C<%+> and so on can be used in it, and its return value is used
+as the replacement.
+
+Sequences outside the matched range are kept as they are.  Sequences
+inside the range are put right after the replacement, so that the
+color state after the range does not change.  A sequence at the start
+of the range is put before the replacement.  A zero-length match
+inserts the replacement before the sequences at that position, except
+at the end of the text, where it is inserted after them.
+
+The sequences are recognized by C<$csi_re> and C<$ctrl_string_re> of
+L<Text::ANSI::Fold>.
+
+Options:
+
+=over 4
+
+=item B<global> => I<bool>
+
+Replace all matches, like the C<g> modifier.
+
+=item B<count> => I<scalar reference>
+
+Set the number of replacements to the referenced scalar.
+
+=back
+
+=back
+
+=head1 SEE ALSO
+
+L<ansised>, L<Text::ANSI::Fold>
+
+=head1 AUTHOR
+
+Kazumasa Utashiro
+
+=head1 LICENSE
+
+Copyright 2026 Kazumasa Utashiro.
+
+This library is free software; you can redistribute it and/or modify
+it under the same terms as Perl itself.
+
+=cut

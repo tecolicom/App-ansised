@@ -137,3 +137,31 @@ sub _first_line {
 }
 
 1;
+__END__
+
+=encoding utf-8
+
+=head1 NAME
+
+App::ansised - ANSI sequence aware stream editor
+
+=head1 VERSION
+
+Version 0.01
+
+=head1 DESCRIPTION
+
+Documentation is included in the script file L<ansised>.
+
+=head1 AUTHOR
+
+Kazumasa Utashiro
+
+=head1 LICENSE
+
+Copyright 2026 Kazumasa Utashiro.
+
+This library is free software; you can redistribute it and/or modify
+it under the same terms as Perl itself.
+
+=cut
