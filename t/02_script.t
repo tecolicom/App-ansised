@@ -1,0 +1,50 @@
+use v5.14;
+use warnings;
+use utf8;
+use open IO => ':utf8', ':std';
+
+use Test::More;
+use App::ansised;
+
+*parse_script = \&App::ansised::parse_script;
+
+my $s = parse_script('s/(b)/[$1]/g');
+ok $s->{global}, 'g flag';
+ok !$s->{print}, 'no p flag';
+is 'abcb' =~ s/$s->{re}/$s->{replacement}->()/ger, 'a[b]c[b]', 'capture in replacement';
+
+$s = parse_script('s|a|X|ip');
+ok $s->{print}, 'p flag';
+ok 'A' =~ $s->{re}, 'i flag and | delimiter';
+
+$s = parse_script('s/a\/b/X/');
+ok 'a/b' =~ $s->{re}, 'escaped delimiter in pattern';
+
+$s = parse_script('s/a/x\/y/');
+'a' =~ $s->{re};
+is $s->{replacement}->(), 'x/y', 'escaped delimiter in replacement';
+
+$s = parse_script('s/(\w+)/\U$1/');
+'foo' =~ $s->{re};
+is $s->{replacement}->(), 'FOO', '\U in replacement';
+
+$s = parse_script('s/\d+/$&*2/e');
+'21' =~ $s->{re};
+is $s->{replacement}->(), 42, 'e flag';
+
+$s = parse_script('s/x/\e[1m$&\e[m/');
+'x' =~ $s->{re};
+is $s->{replacement}->(), "\e[1mx\e[m", 'escape sequence in replacement';
+
+$s = parse_script('s/a.b/X/s');
+ok "a\nb" =~ $s->{re}, 's flag';
+
+$s = parse_script('s/日本/X/');
+ok '日本語' =~ $s->{re}, 'non-ASCII pattern';
+
+for my $bad ('y/a/b/', 's/a/b', 's/a/b/q', 's/(/x/', 'sxaxbx', 's a b ') {
+    eval { parse_script($bad) };
+    like $@, qr/^ansised: /, "reject $bad";
+}
+
+done_testing;
