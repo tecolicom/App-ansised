@@ -113,6 +113,9 @@ supported.
 The pattern is a Perl regular expression.  The replacement is treated
 as a Perl double-quoted string, so `$1`, `$&`, `\U` and `\e` can
 be used in it.  Unlike [sed(1)](http://man.he.net/man1/sed), `\1` and `&` are not special.
+Write `\$` and `\@` to include `$` and `@` literally; otherwise
+they are interpolated as variables, and `s/a/user@host/` produces
+`user`.
 
     $ echo foo bar | ansised 's/(\w+)/\U$1/g'
     FOO BAR
