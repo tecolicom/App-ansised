@@ -18,6 +18,7 @@ test option => q(-e 's/日本語/X/'),    stdin => "\e[31m日本\e[m語\n",  exp
 is ansised('-e', 's/a/b', '/dev/null')->run->status, 2, "bad script";
 is ansised('--undefined', '/dev/null')->run->status, 2, "undefined option";
 is ansised()->run->status, 2, "no script";
+is ansised('-e', 's/a/b/', '/nonexistent/file')->run->status, 2, "missing file";
 
 # file argument and invalid UTF-8, read as raw bytes
 {

@@ -58,6 +58,7 @@ sub run {
 	return 2;
     }
 
+    my $status = 0;
     binmode STDOUT, ':raw';
     @args or @args = ('-');
     for my $file (@args) {
@@ -67,6 +68,7 @@ sub run {
 	    binmode $fh, ':raw';
 	} elsif (not open $fh, '<:raw', $file) {
 	    warn "ansised: $file: $!\n";
+	    $status = 2;
 	    next;
 	}
 	while (my $line = <$fh>) {
@@ -85,7 +87,7 @@ sub run {
 	    print encode('UTF-8', $text), $nl unless $app->quiet;
 	}
     }
-    return 0;
+    return $status;
 }
 
 sub parse_script {
