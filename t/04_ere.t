@@ -39,6 +39,13 @@ t 'cat dog',    '(cat|dog)',    'x x';
 
 is +(ere_pattern('((a)|b)'))[1], 2, 'group count';
 
+# a character never matches multiple characters by case folding
+for my $pat ('ß', '[ß]') {
+    my($re) = ere_pattern($pat);
+    ok "ss" !~ /(?i)$re/, "case folding: $pat does not match ss";
+    ok "\x{1E9E}" =~ /(?i)$re/, "case folding: $pat matches capital sharp s";
+}
+
 for my $bad ('(?:a)', '*a', '^*', 'a{', 'a{2,1}', '(a', 'a)', '[a', '[[:foo:]]',
 	     '[z-a]', '(a)\2', '\d', 'a\\', '') {
     ok !eval { ere_pattern($bad); 1 }, "error: $bad";

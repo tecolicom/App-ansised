@@ -13,7 +13,8 @@ my $alone = '(?![\p{GCB=EX}\p{GCB=SM}\x{200D}])';
 my %posix = map { $_ => 1 }
     qw(alnum alpha blank cntrl digit graph lower print punct space upper xdigit);
 
-sub _literal { quotemeta($_[0]) . $alone }
+# /aa prevents a character from matching multiple ones by case folding
+sub _literal { '(?aa:' . quotemeta($_[0]) . ')' . $alone }
 
 sub ere_pattern {
     my $p = shift;
