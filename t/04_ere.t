@@ -1,0 +1,48 @@
+use v5.14;
+use warnings;
+use utf8;
+use open IO => ':utf8', ':std';
+
+use Test::More;
+use App::ansised::ERE qw(ere_pattern);
+
+my $e    = "e\x{301}";
+my $ga   = "か\x{3099}";
+my $cell = join '', map { "\x{10EEEE}\x{305}" . chr } 0x305, 0x30d, 0x30e, 0x310;
+
+sub t {
+    my($in, $pat, $expect) = @_;
+    my($re) = ere_pattern($pat);
+    is $in =~ s/$re/x/gr, $expect, "pattern: $pat";
+}
+
+t "$e$ga",      '.',            'xx';
+t $cell,        '^.{3}',        'x' . substr($cell, 9);
+t "e$e",        'e',            "x$e";
+t $e,           $e,             'x';
+t "e$e",        '[e]',          "x$e";
+t "e$e",        '[^e]',         'ex';
+t "$e $ga",     '[^ ]',         'x x';
+t "caf$e!",     '[[:alpha:]]+', 'x!';
+t "$ga",        '[ぁ-ん]',      'x';
+t "$e-",        '\w',           'x-';
+t 'a]b-c^',     '[]^-]',        'axbxcx';
+t 'a\b',        '[\]',          'axb';
+t 'foo bar',    '\<.',          'xoo xar';
+t 'aab b',      '^a*?',         'xb b';
+t 'aab b',      'a++',          'xb b';
+t 'aab b',      '^a{,2}',       'xb b';
+t 'abab0',      '(ab)\10',      'x';
+t 'a$x@y#z',    '\$x@y#',       'axz';
+t 'a.b',        '\.',           'axb';
+t 'cat dog',    '(cat|dog)',    'x x';
+
+is +(ere_pattern('((a)|b)'))[1], 2, 'group count';
+
+for my $bad ('(?:a)', '*a', '^*', 'a{', 'a{2,1}', '(a', 'a)', '[a', '[[:foo:]]',
+	     '[z-a]', '(a)\2', '\d', 'a\\', '') {
+    ok !eval { ere_pattern($bad); 1 }, "error: $bad";
+    like $@, qr/\A[^\n]+\n\z/, "message: $bad";
+}
+
+done_testing;
