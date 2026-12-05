@@ -5,7 +5,7 @@ use v5.14;
 use warnings;
 
 use Exporter 'import';
-our @EXPORT_OK = qw(ere_pattern);
+our @EXPORT_OK = qw(ere_pattern ere_replacement);
 
 # not followed by anything that extends the grapheme
 my $alone = '(?![\p{GCB=EX}\p{GCB=SM}\x{200D}])';
@@ -125,6 +125,29 @@ sub _bracket {
     $negate ? "(?:(?!$re)\\X)" : $re;
 }
 
+# Translate sed replacement to the source of a Perl expression.
+sub ere_replacement {
+    my($r, $groups) = @_;
+    my $out = q{"};
+    for ($r) {
+	if    (/\G&/gc)          { $out .= q{${\\($& // q())}} }
+	elsif (/\G\\([1-9])/gc)  {
+	    $1 <= $groups or die "invalid reference \\$1\n";
+	    $out .= "\${\\(\$$1 // q())}";
+	}
+	elsif (/\G\\([ULulE])/gc) { $out .= "\\$1" }
+	elsif (/\G\\n/gc)        { $out .= q{\n} }
+	elsif (/\G\\t/gc)        { $out .= q{\t} }
+	elsif (/\G\\([[:alnum:]])/gc) { die "unknown escape \\$1\n" }
+	elsif (/\G\\(.)/gcs)     { $out .= sprintf q{\x{%X}}, ord $1 }
+	elsif (/\G\\\z/gc)       { die "trailing backslash\n" }
+	elsif (/\G(.)/gcs)       { $out .= sprintf q{\x{%X}}, ord $1 }
+	else { last }
+	redo;
+    }
+    $out . q{"};
+}
+
 1;
 __END__
 
@@ -136,7 +159,7 @@ App::ansised::ERE - translate sed -E notation to Perl
 
 =head1 SYNOPSIS
 
-    use App::ansised::ERE qw(ere_pattern);
+    use App::ansised::ERE qw(ere_pattern ere_replacement);
     my($regex, $groups) = ere_pattern('^(.{2}).');
 
 =head1 DESCRIPTION
@@ -153,6 +176,12 @@ matching by grapheme cluster.  See L<ansised> for the notation.
 
 Returns the Perl regular expression as a string, and the number of
 groups.  Dies with a message ending in newline on syntax errors.
+
+=item B<ere_replacement>(I<replacement>, I<groups>)
+
+Returns the source of a Perl expression which builds the replacement
+string after a match.  I<groups> is the number of groups in the
+pattern.  Dies in the same way as B<ere_pattern>.
 
 =back
 
