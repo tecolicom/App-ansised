@@ -3,4 +3,5 @@ Revision history for Perl extension App-ansised
 {{$NEXT}}
 
     - initial version
+    - -E option for sed -E notation matching by grapheme cluster
 

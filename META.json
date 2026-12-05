@@ -58,6 +58,17 @@
       }
    },
    "release_status" : "unstable",
+   "resources" : {
+      "bugtracker" : {
+         "web" : "https://github.com/tecolicom/App-ansised/issues"
+      },
+      "homepage" : "https://github.com/tecolicom/App-ansised",
+      "repository" : {
+         "type" : "git",
+         "url" : "https://github.com/tecolicom/App-ansised.git",
+         "web" : "https://github.com/tecolicom/App-ansised"
+      }
+   },
    "version" : "0.01",
    "x_authority" : "cpan:UTASHIRO",
    "x_contributors" : [

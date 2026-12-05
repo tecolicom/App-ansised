@@ -1,4 +1,4 @@
-
+[![Actions Status](https://github.com/tecolicom/App-ansised/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/tecolicom/App-ansised/actions?workflow=test) [![MetaCPAN Release](https://badge.fury.io/pl/App-ansised.svg)](https://metacpan.org/release/App-ansised)
 # NAME
 
 ansised - ANSI sequence aware stream editor
@@ -9,7 +9,10 @@ ansised \[ -n \] -e 's/pattern/replacement/flags' ... \[ file ... \]
 
 ansised \[ -n \] 's/pattern/replacement/flags' \[ file ... \]
 
+ansised -E \[ -n \] 's/pattern/replacement/flags' \[ file ... \]
+
     -e --expression=script   add the script
+    -E --regexp-extended     use sed -E notation, by grapheme
     -n --quiet               suppress automatic printing
     -h --help                show help
     -v --version             show version
@@ -80,6 +83,10 @@ or an emoji ZWJ sequence.
     éé
     がが
 
+Other constructs, such as `[^ ]` and `\w`, also match a single code
+point.  To handle every character as a grapheme cluster, use the **-E**
+option described in ["EXTENDED REGULAR EXPRESSIONS"](#extended-regular-expressions).
+
 # OPTIONS
 
 - **-e** _script_, **--expression**=_script_
@@ -87,6 +94,12 @@ or an emoji ZWJ sequence.
     Add the script.  This option can be repeated, and the scripts are
     applied to each line in the given order.  If no **-e** option is given,
     the first argument is taken as the script.
+
+- **-E**, **--regexp-extended**
+
+    Use the notation of `sed -E` instead of Perl, and match by grapheme
+    cluster.  This option applies to all scripts.  See
+    ["EXTENDED REGULAR EXPRESSIONS"](#extended-regular-expressions).
 
 - **-n**, **--quiet**
 
@@ -141,6 +154,116 @@ Flags are:
 Input is processed line by line, and the text is decoded as UTF-8.  A
 line which is not valid UTF-8 is printed as is without substitution,
 with a warning.
+
+# EXTENDED REGULAR EXPRESSIONS
+
+With the **-E** option, the script is written in the notation of
+`sed -E`, that is POSIX extended regular expressions, and a
+character means a grapheme cluster.
+
+    $ printf 'é\nが\n' | ansised -E 's/^./&&/'
+    éé
+    がが
+
+    $ printf 'café!\n' | ansised -E 's/[[:alpha:]]+/<&>/'
+    <café>!
+
+A literal character matches only when it is not followed by
+combining characters, so `e` does not match a part of "é".
+
+    $ printf 'é\n' | ansised -E 's/e/X/'
+    é
+
+## Pattern
+
+- `.`
+
+    Any grapheme cluster.
+
+- `[abc]`
+
+    A grapheme cluster which is one of the listed characters.
+
+- `[a-z]`, `[[:alpha:]]`
+
+    A grapheme cluster whose first character is in the range or the
+    class.  The 12 classes of POSIX are available.
+
+- `[^...]`
+
+    A grapheme cluster which does not match `[...]`.
+
+- `\w \W \s \S`
+
+    A grapheme cluster whose first character is (not) a word character, or
+    a space.
+
+- `\b \B \< \>`
+
+    Word boundary, not a word boundary, start and end of a word.
+
+- `^ $`
+
+    Start and end of the line.
+
+- `( ) | * + ? {n} {n,} {n,m} {,m}`
+
+    Group, alternative and repetition.  `a*?` and `a++` are repetitions
+    of a repetition, not Perl's non-greedy and possessive quantifiers.
+
+- `\1` ... `\9`
+
+    Back reference.
+
+- `\n \t`
+
+    Newline and tab.
+
+Other characters preceded by a backslash mean the character itself,
+and a backslash followed by another alphanumeric character is an error.
+In a bracket expression, a backslash is an ordinary character, except
+for `\n` and `\t`.  The delimiter preceded by a backslash is
+treated as the delimiter character, which may be special: in
+`s|a\|b|X|`, `|` is an alternative, as in [sed(1)](http://man.he.net/man1/sed).
+
+## Replacement
+
+- `&`
+
+    The matched text.
+
+- `\1` ... `\9`
+
+    The text matched by the group.
+
+- `\U \L \u \l \E`
+
+    Case conversion, as in GNU sed.
+
+- `\n \t`
+
+    Newline and tab.
+
+Other characters preceded by a backslash mean the character itself.
+`$` and `@` are ordinary characters.
+
+    $ echo foo bar | ansised -E 's/(\w+) (\w+)/\2 \1/'
+    bar foo
+
+    $ echo user | ansised -E 's/.+/&@host/'
+    user@host
+
+## Flags
+
+`g`, `i`, `I` and `p`.  `i` and `I` are the same.
+
+## Differences from sed
+
+- In alternatives, the first matching one is used, as in Perl, while
+POSIX requires the longest match.
+- A number flag like `s/a/b/2`, the `M` and `e` flags, and an empty
+pattern meaning the last regular expression are not supported.
+- Bracket expressions `[.ch.]` and `[=e=]` are not supported.
 
 # PROBLEMS OF SED
 

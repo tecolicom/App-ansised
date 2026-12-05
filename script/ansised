@@ -22,7 +22,10 @@ ansised [ -n ] -e 's/pattern/replacement/flags' ... [ file ... ]
 
 ansised [ -n ] 's/pattern/replacement/flags' [ file ... ]
 
+ansised -E [ -n ] 's/pattern/replacement/flags' [ file ... ]
+
     -e --expression=script   add the script
+    -E --regexp-extended     use sed -E notation, by grapheme
     -n --quiet               suppress automatic printing
     -h --help                show help
     -v --version             show version
@@ -93,6 +96,10 @@ or an emoji ZWJ sequence.
     éé
     がが
 
+Other constructs, such as C<[^ ]> and C<\w>, also match a single code
+point.  To handle every character as a grapheme cluster, use the B<-E>
+option described in L</EXTENDED REGULAR EXPRESSIONS>.
+
 =head1 OPTIONS
 
 =over 7
@@ -102,6 +109,12 @@ or an emoji ZWJ sequence.
 Add the script.  This option can be repeated, and the scripts are
 applied to each line in the given order.  If no B<-e> option is given,
 the first argument is taken as the script.
+
+=item B<-E>, B<--regexp-extended>
+
+Use the notation of C<sed -E> instead of Perl, and match by grapheme
+cluster.  This option applies to all scripts.  See
+L</EXTENDED REGULAR EXPRESSIONS>.
 
 =item B<-n>, B<--quiet>
 
@@ -162,6 +175,136 @@ Print the line when the substitution was made.
 Input is processed line by line, and the text is decoded as UTF-8.  A
 line which is not valid UTF-8 is printed as is without substitution,
 with a warning.
+
+=head1 EXTENDED REGULAR EXPRESSIONS
+
+With the B<-E> option, the script is written in the notation of
+C<sed -E>, that is POSIX extended regular expressions, and a
+character means a grapheme cluster.
+
+    $ printf 'é\nが\n' | ansised -E 's/^./&&/'
+    éé
+    がが
+
+    $ printf 'café!\n' | ansised -E 's/[[:alpha:]]+/<&>/'
+    <café>!
+
+A literal character matches only when it is not followed by
+combining characters, so C<e> does not match a part of "é".
+
+    $ printf 'é\n' | ansised -E 's/e/X/'
+    é
+
+=head2 Pattern
+
+=over 12
+
+=item C<.>
+
+Any grapheme cluster.
+
+=item C<[abc]>
+
+A grapheme cluster which is one of the listed characters.
+
+=item C<[a-z]>, C<[[:alpha:]]>
+
+A grapheme cluster whose first character is in the range or the
+class.  The 12 classes of POSIX are available.
+
+=item C<[^...]>
+
+A grapheme cluster which does not match C<[...]>.
+
+=item C<\w \W \s \S>
+
+A grapheme cluster whose first character is (not) a word character, or
+a space.
+
+=item C<\b \B \< \E<gt>>
+
+Word boundary, not a word boundary, start and end of a word.
+
+=item C<^ $>
+
+Start and end of the line.
+
+=item C<( ) | * + ? {n} {n,} {n,m} {,m}>
+
+Group, alternative and repetition.  C<a*?> and C<a++> are repetitions
+of a repetition, not Perl's non-greedy and possessive quantifiers.
+
+=item C<\1> ... C<\9>
+
+Back reference.
+
+=item C<\n \t>
+
+Newline and tab.
+
+=back
+
+Other characters preceded by a backslash mean the character itself,
+and a backslash followed by another alphanumeric character is an error.
+In a bracket expression, a backslash is an ordinary character, except
+for C<\n> and C<\t>.  The delimiter preceded by a backslash is
+treated as the delimiter character, which may be special: in
+C<s|a\|b|X|>, C<|> is an alternative, as in L<sed(1)>.
+
+=head2 Replacement
+
+=over 12
+
+=item C<&>
+
+The matched text.
+
+=item C<\1> ... C<\9>
+
+The text matched by the group.
+
+=item C<\U \L \u \l \E>
+
+Case conversion, as in GNU sed.
+
+=item C<\n \t>
+
+Newline and tab.
+
+=back
+
+Other characters preceded by a backslash mean the character itself.
+C<$> and C<@> are ordinary characters.
+
+    $ echo foo bar | ansised -E 's/(\w+) (\w+)/\2 \1/'
+    bar foo
+
+    $ echo user | ansised -E 's/.+/&@host/'
+    user@host
+
+=head2 Flags
+
+C<g>, C<i>, C<I> and C<p>.  C<i> and C<I> are the same.
+
+=head2 Differences from sed
+
+=over 4
+
+=item *
+
+In alternatives, the first matching one is used, as in Perl, while
+POSIX requires the longest match.
+
+=item *
+
+A number flag like C<s/a/b/2>, the C<M> and C<e> flags, and an empty
+pattern meaning the last regular expression are not supported.
+
+=item *
+
+Bracket expressions C<[.ch.]> and C<[=e=]> are not supported.
+
+=back
 
 =head1 PROBLEMS OF SED
 
