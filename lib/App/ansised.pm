@@ -7,12 +7,14 @@ use warnings;
 use Encode;
 use Pod::Usage;
 use Text::ANSI::Sed qw(ansi_replace);
+use App::ansised::ERE qw(ere_pattern ere_replacement);
 
 use Getopt::EX::Hashed 1.05; {
 
     Getopt::EX::Hashed->configure(DEFAULT => [ is => 'rw' ]);
 
     has expression => ' e =s@ ' , default => [];
+    has regexp_extended => ' E     ' ;
     has quiet      => ' n     ' ;
     has help       => ' h     ' ;
     has version    => ' v     ' ;
@@ -52,7 +54,7 @@ sub run {
     my @source = @{$app->expression};
     @source or @args or pod2usage();
     @source or push @source, shift @args;
-    my @script = eval { map { parse_script($_) } @source };
+    my @script = eval { map { parse_script($_, extended => $app->regexp_extended) } @source };
     if ($@) {
 	print STDERR $@;
 	return 2;
@@ -91,11 +93,12 @@ sub run {
 }
 
 sub parse_script {
-    my $script = shift;
+    my($script, %opt) = @_;
     my $fail = sub { die "ansised: $_[0]: $script\n" };
 
     $script =~ /\As(?<d>[^\w\s\\])/ or $fail->("unsupported command");
-    my $d = quotemeta $+{d};
+    my $delim = $+{d};
+    my $d = quotemeta $delim;
     $script =~ m{
 	\A s $d
 	(?<pat>  (?: \\. | [^\\$d] )* ) $d
@@ -103,6 +106,24 @@ sub parse_script {
 	(?<flag> .* ) \z
     }xs or $fail->("unterminated s command");
     my($pat, $repl, $flag) = @+{qw(pat repl flag)};
+
+    if ($opt{extended}) {
+	$flag =~ /\A[giIp]*\z/ or $fail->("unknown flag");
+	my %f = map { $_ => 1 } split //, $flag;
+	$pat =~ s/\\(.)/$1 eq $delim ? $1 : "\\$1"/gse;
+	my($re, $n) = eval { ere_pattern($pat) };
+	defined $re or $fail->(_first_line($@));
+	$re = eval { ($f{i} || $f{I}) ? qr/(?i)$re/ : qr/$re/ }
+	    // $fail->(_first_line($@));
+	my $src = eval { ere_replacement($repl, $n) } // $fail->(_first_line($@));
+	my $replacement = _compile_code("sub { $src }") // $fail->(_first_line($@));
+	return {
+	    re          => $re,
+	    replacement => $replacement,
+	    global      => !!$f{g},
+	    print       => !!$f{p},
+	};
+    }
 
     $flag =~ /\A[gimsxep]*\z/ or $fail->("unknown flag");
     my %f = map { $_ => 1 } split //, $flag;

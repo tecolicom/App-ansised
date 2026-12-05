@@ -54,4 +54,10 @@ for my $bad ('y/a/b/', 's/a/b', 's/a/b/q', 's/(/x/', 'sxaxbx', 's a b ') {
     like $@, qr/^ansised: /, "reject $bad";
 }
 
+eval { parse_script('s/(?:a)/b/', extended => 1) };
+like $@, qr{\Aansised: [^\n]*: s/\(\?:a\)/b/\n\z}, 'extended: error message';
+
+$s = parse_script('s/a\\\\/x/', extended => 1);
+ok 'a\\' =~ $s->{re}, 'extended: escaped backslash before delimiter';
+
 done_testing;

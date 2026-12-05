@@ -19,6 +19,18 @@ test option => q(-e 's/a/日本/'),       stdin => "a\n",                 expect
 is ansised('-e', 's/a/b', '/dev/null')->run->status, 2, "bad script";
 is ansised('--undefined', '/dev/null')->run->status, 2, "undefined option";
 is ansised()->run->status, 2, "no script";
+
+# -E: sed -E notation, by grapheme
+test option => q(-E 's/^(.{2})./\1x/'),  stdin => "e\x{301}か\x{3099}z\n", expect => "e\x{301}か\x{3099}x\n";
+test option => q(-E 's/日本語/[&]/'),    stdin => "\e[31m日本\e[m語\n",    expect => "\e[31m[日本語]\e[m\n";
+test option => q('s/a+/x/' -E),          stdin => "aab\n",                 expect => "xb\n";
+test option => q(--regexp-extended -e 's/B/x/I' -e 's/x/&&/'), stdin => "ab\n", expect => "axx\n";
+test option => q(-nE 's/a/A/p'),         stdin => "a\nb\n",                expect => "A\n";
+test option => q(-E 's|a\|b|x|g'),       stdin => "ab|\n",                 expect => "xx|\n";
+test option => q(-E 's/a\/b/x\/y/'),     stdin => "a/b\n",                 expect => "x/y\n";
+test option => q('s/^.{2}/x/'),          stdin => "e\x{301}か\n",          expect => "xか\n";
+is ansised('-E', $_, '/dev/null')->run->status, 2, "-E error: $_"
+    for 's/a/b/e', 's/a/b/x', 's/(?:a)/b/', 's/a/\1/', 's//x/';
 is ansised('-e', 's/a/b/', '/nonexistent/file')->run->status, 2, "missing file";
 
 # file argument and invalid UTF-8, read as raw bytes
