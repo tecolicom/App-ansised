@@ -24,6 +24,15 @@ like ansised('-E', 's/(b+)/[\1]/')->setstdin("a\e[31mb\e[32mb\e[mc\n")->run->std
 like ansised('s/(\w+)/length($1)/e')->setstdin("\e[31mabc\e[m\n")->run->stdout,
     qr/\A\e\[31m3\e\[m\n\z/, 'plain $1 with e flag';
 
+# case conversion does not touch sequences
+for my $script (['s/(\w+)/\U$1/'], ['-E', 's/([a-z]+)/\U\1/']) {
+    my $out = ansised(@$script)->setstdin("a\e[31mbc\e[md\n")->run->stdout;
+    unlike $out, qr/\e\[\d*M/, "no DL sequence: @$script";
+    is $out =~ s/\e\[[\d;]*m//gr, "ABCD\n", "uppercase: @$script";
+}
+is ansised('s/x(\w+)/\u$1/')->setstdin("x\e[31mab\e[m\n")->run->stdout =~ s/\e\[[\d;]*m//gr,
+    "Ab\n", '\u on a colored capture';
+
 is ansised('-e', 's/a/b', '/dev/null')->run->status, 2, "bad script";
 is ansised('--undefined', '/dev/null')->run->status, 2, "undefined option";
 is ansised()->run->status, 2, "no script";

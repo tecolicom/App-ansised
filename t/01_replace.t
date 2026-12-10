@@ -71,4 +71,6 @@ R("\e[31mab\e[m", qr/(a)/, sub { $1 }, colored => 1);
 "xy" =~ /(x)/;
 is $1, 'x', 'colored: captures restored after the call';
 
+like R("\e[31mabc\e[m", qr/(?=b)/, "\e[7m|\e[m"), qr/\e\[7m\|\e\[m\e\[m\e\[31mbc/, 'colors restored after colored insertion';
+
 done_testing;

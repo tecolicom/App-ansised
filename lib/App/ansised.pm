@@ -93,6 +93,9 @@ sub run {
     return $status;
 }
 
+# case conversion would change the sequences in colored captures
+my $case_re = qr/\\[ULulFQ]/;
+
 sub parse_script {
     my($script, %opt) = @_;
     my $fail = sub { die "ansised: $_[0]: $script\n" };
@@ -123,7 +126,7 @@ sub parse_script {
 	    replacement => $replacement,
 	    global      => !!$f{g},
 	    print       => !!$f{p},
-	    colored     => 1,
+	    colored     => $repl !~ $case_re,
 	};
     }
 
@@ -149,7 +152,7 @@ sub parse_script {
 	replacement => $replacement,
 	global      => !!$f{g},
 	print       => !!$f{p},
-	colored     => !$f{e},
+	colored     => !$f{e} && $repl !~ $case_re,
     };
 }
 

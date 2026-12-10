@@ -60,13 +60,19 @@ sub ansi_replace {
 	$pre[-1] .= shift @part if @part;
     }
 
-    # $state[$p]: SGR state after the sequences just before character $p
-    my @state;
-    my $state = '';
-    for my $pre (@pre) {
-	$state = _sgr_state($state, $pre);
-	push @state, $state;
-    }
+    # SGR state after the sequences just before character $p.  It is
+    # computed on demand, continuing from the last position asked,
+    # since the matches come from left to right; not to keep the state
+    # of every position of a long line.
+    my($memo_p, $memo_state) = (-1, '');
+    my $state_at = sub {
+	my $p = shift;
+	return '' if $p < 0;
+	($memo_p, $memo_state) = (-1, '') if $p < $memo_p;
+	$memo_state = _sgr_state($memo_state, join '', @pre[$memo_p + 1 .. $p]);
+	$memo_p = $p;
+	$memo_state;
+    };
 
     # the text of characters $a .. $b - 1 with the sequences in it, in
     # the colors at $a, and back to the colors $base at the end
@@ -75,7 +81,7 @@ sub ansi_replace {
 	return '' if $a >= $b;
 	my $s = substr $plain, $a, 1;
 	$s .= $pre[$_] . substr($plain, $_, 1) for $a + 1 .. $b - 1;
-	my($first, $last) = @state[$a, $b - 1];
+	my($first, $last) = map $state_at->($_), $a, $b - 1;
 	$s = "\e[m" . $first . $s if $first ne $base;
 	$s = $s . "\e[m" . $base if $last ne $base;
 	$s;
@@ -83,10 +89,10 @@ sub ansi_replace {
 
     my @match;
     my $code = ref $replacement eq 'CODE';
-    if ($code and $opt{colored}) {
+    if ($code and $opt{colored} and $text =~ /\e/) {
 	my $plain_code = $replacement;
 	$replacement = sub {
-	    my $base = $state[$-[0]];
+	    my $base = $state_at->($-[0]);
 	    my @cap = map {
 		defined $-[$_] ? $colored->($-[$_], $+[$_], $base) : undef
 	    } 0 .. $#-;
@@ -111,6 +117,10 @@ sub ansi_replace {
 	$out .= $pre[$_] . substr($plain, $_, 1) for $p .. $s - 1;
 	if ($s == $e) {
 	    # insertion: before the sequences at $s, except at the end
+	    if ($s < $len and $r =~ /\e/) {
+		# the insertion may change the colors: give them again
+		$r .= "\e[m" . $state_at->($s - 1);
+	    }
 	    $out .= $s < $len ? $r . $pre[$s] : $pre[$s] . $r;
 	    $pre[$s] = '';
 	    $p = $s;
@@ -119,7 +129,7 @@ sub ansi_replace {
 	    if ($r =~ /\e/) {
 		# the replacement may change the colors: reset, and give
 		# the colors at the end of the range again
-		my $state = $state[$e - 1];
+		my $state = $state_at->($e - 1);
 		@inner = ("\e[m", $state, map { /$sgr_re/ ? () : $_ } map { /${seq_re}/g } @inner);
 	    }
 	    $out .= join '', $pre[$s], $r, @inner;
@@ -198,7 +208,10 @@ Replace all matches, like the C<g> modifier.
 While a code reference I<replacement> is called, C<$&> and C<$1>,
 C<$2> ... hold the matched text with the sequences in it, in its own
 colors and back to the color at the start of the match at the end.
-Named captures are not colored.
+Named captures are not colored.  The variables are replaced while the
+code runs, so a regex match in the code does not change them.  Do not
+use this option if the code converts case, since that changes the
+sequences too.
 
 =item B<count> => I<scalar reference>
 

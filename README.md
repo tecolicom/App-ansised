@@ -80,14 +80,17 @@ colors.
 
 When the replacement contains sequences, the colors at the end of the
 matched range are given again after it, so the colors given in the
-replacement do not change the text after it.
+replacement do not change the text after it.  A color left open in the
+replacement ends there.
 
     $ printf 'a\e[1mxb\e[m\n' | ansised 's/x/\e[7m$&\e[m/'
     a^[[1m^[[7mx^[[m^[[m^[[1mb^[[m
 
 Named captures (`$+{name}`), `$+` and `$^N` are not colored.  With
 the `e` flag, the captures are not colored either, so that they can
-be used in an expression such as `length($1)`.
+be used in an expression such as `length($1)`.  Neither are they when
+the replacement converts case by `\U`, `\L`, `\u`, `\l`, `\F` or
+quotes by `\Q`, which would change the sequences.
 
 The sequences are recognized by the regular expressions of
 [Text::ANSI::Fold](https://metacpan.org/pod/Text%3A%3AANSI%3A%3AFold): CSI sequences, such as SGR for color, and control
