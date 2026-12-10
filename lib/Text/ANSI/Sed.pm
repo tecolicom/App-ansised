@@ -171,6 +171,10 @@ The code reference is called right after each match, so C<$1>, C<$&>,
 C<@->, C<%+> and so on can be used in it, and its return value is used
 as the replacement.
 
+If the replacement contains sequences, a reset and the colors at the
+end of the matched range are put after it, instead of the color
+sequences inside the range.
+
 Sequences outside the matched range are kept as they are.  Sequences
 inside the range are put right after the replacement, so that the
 color state after the range does not change.  A sequence at the start
@@ -188,6 +192,13 @@ Options:
 =item B<global> => I<bool>
 
 Replace all matches, like the C<g> modifier.
+
+=item B<colored> => I<bool>
+
+While a code reference I<replacement> is called, C<$&> and C<$1>,
+C<$2> ... hold the matched text with the sequences in it, in its own
+colors and back to the color at the start of the match at the end.
+Named captures are not colored.
 
 =item B<count> => I<scalar reference>
 

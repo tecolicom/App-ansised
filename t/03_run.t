@@ -16,13 +16,21 @@ test option => q(-e 's/$/!/'),         stdin => "a\nb",                expect =>
 test option => q(-e 's/日本語/X/'),    stdin => "\e[31m日本\e[m語\n",  expect => "\e[31mX\e[m\n";
 test option => q(-e 's/a/日本/'),       stdin => "a\n",                 expect => "日本\n";
 
+# captures keep their colors, except with the e flag
+like ansised(q(s/^(.*?):(\d+):/$2 $1: /))->setstdin("\e[35mfile.c\e[36m:\e[32m12\e[36m:\e[mtext\n")->run->stdout,
+    qr/\e\[32m12/, 'colored $2';
+like ansised('-E', 's/(b+)/[\1]/')->setstdin("a\e[31mb\e[32mb\e[mc\n")->run->stdout,
+    qr/\[b\e\[32mb\e\[m\e\[31m\]/, 'colored \1 with -E';
+like ansised('s/(\w+)/length($1)/e')->setstdin("\e[31mabc\e[m\n")->run->stdout,
+    qr/\A\e\[31m3\e\[m\n\z/, 'plain $1 with e flag';
+
 is ansised('-e', 's/a/b', '/dev/null')->run->status, 2, "bad script";
 is ansised('--undefined', '/dev/null')->run->status, 2, "undefined option";
 is ansised()->run->status, 2, "no script";
 
 # -E: sed -E notation, by grapheme
 test option => q(-E 's/^(.{2})./\1x/'),  stdin => "e\x{301}か\x{3099}z\n", expect => "e\x{301}か\x{3099}x\n";
-test option => q(-E 's/日本語/[&]/'),    stdin => "\e[31m日本\e[m語\n",    expect => "\e[31m[日本語]\e[m\n";
+test option => q(-E 's/日本語/[&]/'),    stdin => "\e[31m日本\e[m語\n",    expect => "\e[31m[日本\e[m語\e[m\e[31m]\e[m\n";
 test option => q('s/a+/x/' -E),          stdin => "aab\n",                 expect => "xb\n";
 test option => q(--regexp-extended -e 's/B/x/I' -e 's/x/&&/'), stdin => "ab\n", expect => "axx\n";
 test option => q(-nE 's/a/A/p'),         stdin => "a\nb\n",                expect => "A\n";

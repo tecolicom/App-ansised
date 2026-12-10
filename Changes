@@ -4,4 +4,5 @@ Revision history for Perl extension App-ansised
 
     - initial version
     - -E option for sed -E notation matching by grapheme cluster
+    - $& and $1 ... keep the colors of the matched text
 

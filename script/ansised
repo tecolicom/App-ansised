@@ -79,6 +79,29 @@ after them.
     $ printf '\e[31mfoo\e[m\n' | ansised 's/\b/|/g'
     |^[[31mfoo^[[m|
 
+=head2 Colors of the matched text
+
+C<$&> and C<$1>, C<$2> ... (C<&> and C<\1> ... with B<-E>) keep the
+colors of the text they hold.  Each of them is shown in its own
+colors, and the rest of the replacement goes back to the color of the
+first matched character.  So swapping colored fields keeps their
+colors.
+
+    $ printf '\e[35mfile.c\e[m:\e[32m12\e[m: text\n' |
+        ansised 's/^(.*?):(\d+):/$2 $1:/'
+    ^[[35m^[[m^[[32m12^[[m^[[35m file.c:^[[m text
+
+When the replacement contains sequences, the colors at the end of the
+matched range are given again after it, so the colors given in the
+replacement do not change the text after it.
+
+    $ printf 'a\e[1mxb\e[m\n' | ansised 's/x/\e[7m$&\e[m/'
+    a^[[1m^[[7mx^[[m^[[m^[[1mb^[[m
+
+Named captures (C<$+{name}>), C<$+> and C<$^N> are not colored.  With
+the C<e> flag, the captures are not colored either, so that they can
+be used in an expression such as C<length($1)>.
+
 The sequences are recognized by the regular expressions of
 L<Text::ANSI::Fold>: CSI sequences, such as SGR for color, and control
 strings, such as OSC 8 hyperlinks.

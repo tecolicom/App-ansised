@@ -83,7 +83,8 @@ sub run {
 	    }
 	    for my $s (@script) {
 		$text = ansi_replace($text, $s->{re}, $s->{replacement},
-				     global => $s->{global}, count => \my $n);
+				     global => $s->{global}, colored => $s->{colored},
+				     count => \my $n);
 		print encode('UTF-8', $text), $nl if $s->{print} and $n;
 	    }
 	    print encode('UTF-8', $text), $nl unless $app->quiet;
@@ -122,6 +123,7 @@ sub parse_script {
 	    replacement => $replacement,
 	    global      => !!$f{g},
 	    print       => !!$f{p},
+	    colored     => 1,
 	};
     }
 
@@ -147,6 +149,7 @@ sub parse_script {
 	replacement => $replacement,
 	global      => !!$f{g},
 	print       => !!$f{p},
+	colored     => !$f{e},
     };
 }
 
