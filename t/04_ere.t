@@ -47,7 +47,7 @@ for my $pat ('ß', '[ß]') {
 }
 
 for my $bad ('(?:a)', '*a', '^*', 'a{', 'a{2,1}', '(a', 'a)', '[a', '[[:foo:]]',
-	     '[z-a]', '(a)\2', '\d', 'a\\', '') {
+	     '[z-a]', '(a)\2', '\d', 'a\\', '', '(a\1)', '((a)\1)') {
     ok !eval { ere_pattern($bad); 1 }, "error: $bad";
     like $@, qr/\A[^\n]+\n\z/, "message: $bad";
 }
@@ -68,6 +68,7 @@ r q(b),   q((a)|b),   q(<\1>),          q(<>);
 r q(foo), q(.+),      q(\u&-\U&\E-&),   q(Foo-FOO-foo);
 r q(a),   q(a),       q(x\ty\\\\"),     qq(x\ty\\");
 r q(a),   q(a),       "\0日本",          "\0日本";
+r q(abc), q(b),       q([\0]),          q(a[b]c);
 
 ok !eval { ere_replacement(q(\2), 1); 1 }, q(invalid reference);
 ok !eval { ere_replacement(q(\q), 0); 1 }, q(unknown escape);

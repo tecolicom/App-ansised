@@ -21,7 +21,8 @@ sub ere_pattern {
     length $p or die "empty pattern\n";
 
     my $groups = 0;
-    # each frame: [ buffer, start of the last atom in buffer ]
+    my %closed;			# groups closed so far, which can be referred
+    # each frame: [ buffer, start of the last atom in buffer, group number ]
     my @stack = ([ '', undef ]);
     my $atom = sub {
 	my $f = $stack[-1];
@@ -38,11 +39,12 @@ sub ere_pattern {
 	if (/\G\(/gc) {
 	    /\G\?/gc and die "invalid use of (?\n";
 	    $groups++;
-	    push @stack, [ '', undef ];
+	    push @stack, [ '', undef, $groups ];
 	}
 	elsif (/\G\)/gc) {
 	    @stack > 1 or die "unmatched )\n";
 	    my $f = pop @stack;
+	    $closed{$f->[2]} = 1;
 	    $atom->("($f->[0])");
 	}
 	elsif (/\G\|/gc)   { $other->('|') }
@@ -70,7 +72,7 @@ sub ere_pattern {
 	elsif (/\G\./gc)   { $atom->('\X') }
 	elsif (/\G\[/gc)   { $atom->(_bracket()) }
 	elsif (/\G\\([1-9])/gc) {
-	    $1 <= $groups or die "invalid reference \\$1\n";
+	    $closed{$1} or die "invalid reference \\$1\n";
 	    $atom->("\\g{$1}");
 	}
 	elsif (/\G\\([wW])/gc) { $atom->($1 eq 'w' ? '(?=\w)\X' : '(?!\w)\X') }
@@ -131,7 +133,7 @@ sub ere_replacement {
     my($r, $groups) = @_;
     my $out = q{"};
     for ($r) {
-	if    (/\G&/gc)          { $out .= q{${\\($& // q())}} }
+	if    (/\G(?:&|\\0)/gc)  { $out .= q{${\\($& // q())}} }
 	elsif (/\G\\([1-9])/gc)  {
 	    $1 <= $groups or die "invalid reference \\$1\n";
 	    $out .= "\${\\(\$$1 // q())}";

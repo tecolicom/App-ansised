@@ -305,7 +305,7 @@ of a repetition, not Perl's non-greedy and possessive quantifiers.
 
 =item C<\1> ... C<\9>
 
-Back reference.
+Back reference to a group closed before it.
 
 =item C<\n \t>
 
@@ -318,13 +318,15 @@ and a backslash followed by another alphanumeric character is an error.
 In a bracket expression, a backslash is an ordinary character, except
 for C<\n> and C<\t>.  The delimiter preceded by a backslash is
 treated as the delimiter character, which may be special: in
-C<s|a\|b|X|>, C<|> is an alternative, as in L<sed(1)>.
+C<s|a\|b|X|>, C<|> is an alternative, as in L<sed(1)>.  The delimiter
+in a bracket expression is an ordinary character, so C<s/[/]/X/>
+replaces a slash.
 
 =head2 Replacement
 
 =over 12
 
-=item C<&>
+=item C<&>, C<\0>
 
 The matched text.
 

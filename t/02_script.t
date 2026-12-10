@@ -57,6 +57,12 @@ for my $bad ('y/a/b/', 's/a/b', 's/a/b/q', 's/(/x/', 'sxaxbx', 's a b ') {
 eval { parse_script('s/(?:a)/b/', extended => 1) };
 like $@, qr{\Aansised: [^\n]*: s/\(\?:a\)/b/\n\z}, 'extended: error message';
 
+# the delimiter in a bracket expression is not special, as in sed
+$s = parse_script('s/[/]/X/', extended => 1);
+ok 'a/b' =~ $s->{re}, 'extended: delimiter in brackets';
+$s = parse_script('s|a[]|]b|X|', extended => 1);
+ok 'a|b' =~ $s->{re}, 'extended: delimiter in brackets after ]';
+
 $s = parse_script('s/a\\\\/x/', extended => 1);
 ok 'a\\' =~ $s->{re}, 'extended: escaped backslash before delimiter';
 

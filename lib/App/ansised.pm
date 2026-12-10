@@ -103,9 +103,14 @@ sub parse_script {
     $script =~ /\As(?<d>[^\w\s\\])/ or $fail->("unsupported command");
     my $delim = $+{d};
     my $d = quotemeta $delim;
+    # in sed -E notation, the delimiter is not special in a bracket
+    # expression, as in sed
+    my $bracket = $opt{extended}
+	? qr/ \[ \^? \]? (?: \[([:=.]) .*? \g{-1}\] | [^\]] )* \] /x
+	: qr/(?!)/;
     $script =~ m{
 	\A s $d
-	(?<pat>  (?: \\. | [^\\$d] )* ) $d
+	(?<pat>  (?: \\. | $bracket | [^\\$d] )* ) $d
 	(?<repl> (?: \\. | [^\\$d] )* ) $d
 	(?<flag> .* ) \z
     }xs or $fail->("unterminated s command");

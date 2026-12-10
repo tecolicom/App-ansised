@@ -278,7 +278,7 @@ combining characters, so `e` does not match a part of "é".
 
 - `\1` ... `\9`
 
-    Back reference.
+    Back reference to a group closed before it.
 
 - `\n \t`
 
@@ -289,11 +289,13 @@ and a backslash followed by another alphanumeric character is an error.
 In a bracket expression, a backslash is an ordinary character, except
 for `\n` and `\t`.  The delimiter preceded by a backslash is
 treated as the delimiter character, which may be special: in
-`s|a\|b|X|`, `|` is an alternative, as in [sed(1)](http://man.he.net/man1/sed).
+`s|a\|b|X|`, `|` is an alternative, as in [sed(1)](http://man.he.net/man1/sed).  The delimiter
+in a bracket expression is an ordinary character, so `s/[/]/X/`
+replaces a slash.
 
 ## Replacement
 
-- `&`
+- `&`, `\0`
 
     The matched text.
 
