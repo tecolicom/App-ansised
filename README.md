@@ -23,24 +23,63 @@ Version 0.01
 
 # DESCRIPTION
 
-**ansised** is a [sed(1)](http://man.he.net/man1/sed)-like stream editor which handles text
-containing ANSI terminal sequences, such as color.  It currently
-supports only the substitute command `s///`, with Perl regular
-expressions.
+**ansised** is a [sed(1)](http://man.he.net/man1/sed)-like stream editor for colored text.  It
+edits the output of commands such as `git`, `grep` and `jq` run
+with color, keeping the colors.  It currently supports only the
+substitute command `s///`, with Perl regular expressions.
 
-The pattern is matched against the text with the ANSI sequences
+## Why not sed
+
+Colored text has ANSI terminal sequences between the characters, and
+[sed(1)](http://man.he.net/man1/sed) sees them as part of the text.  This causes three kinds of
+problems.
+
+- A pattern does not match
+
+    In `git log --decorate`, `HEAD` and `->` are colored
+    separately, so `HEAD -> ` is not in the text as it is.
+
+        $ git log --oneline --decorate --color=always | sed 's/HEAD -> //'
+        c1aaa8f (HEAD -> main) second
+
+        $ git log --oneline --decorate --color=always | ansised 's/HEAD -> //'
+        c1aaa8f (main) second
+
+- An anchor does not work
+
+    Each line of `grep --color=always` starts with a sequence, so `^`
+    is not followed by the line number.
+
+        $ grep -n --color=always foo file | sed 's/^[0-9]*://'
+        1:foo
+        2:bar foo
+
+        $ grep -n --color=always foo file | ansised 's/^\d+://'
+        foo
+        bar foo
+
+- Sequences are broken
+
+    A pattern also matches inside the sequences.  Replacing `0` in the
+    output of `jq -C` changes `^[[0m` to `^[[Xm`, which is not a color
+    any more, and garbage is shown (ESC is shown as `^[` below).
+
+        $ echo '{"id":10}' | jq -C -c . | sed 's/0/X/g' | cat -v
+        ^[[1;39m{^[[Xm^[[1;34m"id"^[[Xm^[[1;39m:^[[Xm^[[X;39m1X^[[Xm^[[1;39m}^[[Xm
+
+        $ echo '{"id":10}' | jq -C -c . | ansised 's/0/X/g' | cat -v
+        ^[[1;39m{^[[0m^[[1;34m"id"^[[0m^[[1;39m:^[[0m^[[0;39m1X^[[0m^[[1;39m}^[[0m
+
+**ansised** matches the pattern against the text with the sequences
 removed, so it matches text whose color changes in the middle, and it
 never matches a part of a sequence.  The text outside the matched
-range, including the sequences, is left unchanged (ESC is shown as
-`^[` below).
+range, including the sequences, is left unchanged.
 
     $ printf '\e[31m日本\e[m語\n' | ansised 's/日本語/X/'
     ^[[31mX^[[m
 
-    $ printf '\e[31m3\e[m\n' | ansised 's/3/X/'
-    ^[[31mX^[[m
-
-Compare with [sed(1)](http://man.he.net/man1/sed) in ["PROBLEMS OF SED"](#problems-of-sed).
+[sed(1)](http://man.he.net/man1/sed) has other problems with non-ASCII text, such as combining
+characters and display width.  See ["PROBLEMS OF SED"](#problems-of-sed).
 
 ## Sequences around the matched text
 
@@ -445,6 +484,10 @@ as a sequence, and is treated as ordinary characters.  So
 `s/B/X/` corrupts it to `\e(X`.
 
 Only the `s` command is implemented.
+
+Each line is processed separately.  A color continued from the
+previous line is not known, so it may be reset where the colors are
+given again after a replacement with sequences.
 
 # SEE ALSO
 
