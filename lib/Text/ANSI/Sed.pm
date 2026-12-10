@@ -13,6 +13,22 @@ my $seq_re = qr/${csi_re}|${ctrl_string_re}/;
 my $sgr_re = qr/\A\e\[[\d;:]*m\z/;
 
 ##
+## Call CODE with $&, $1, $2 ... aliased to the values in CAP.
+##
+sub _call_aliased {
+    my($code, $cap, $n) = @_;
+    return $code->() if $n > $#$cap;
+    no strict 'refs';
+    my $name = $n == 0 ? '&' : $n;
+    if (defined $cap->[$n]) {
+	local *{"main::$name"} = \ $cap->[$n];
+	_call_aliased($code, $cap, $n + 1);
+    } else {
+	_call_aliased($code, $cap, $n + 1);
+    }
+}
+
+##
 ## SGR state after STATE is followed by the sequences in SEQS: the SGR
 ## sequences since the last reset.
 ##
@@ -44,8 +60,39 @@ sub ansi_replace {
 	$pre[-1] .= shift @part if @part;
     }
 
+    # $state[$p]: SGR state after the sequences just before character $p
+    my @state;
+    my $state = '';
+    for my $pre (@pre) {
+	$state = _sgr_state($state, $pre);
+	push @state, $state;
+    }
+
+    # the text of characters $a .. $b - 1 with the sequences in it, in
+    # the colors at $a, and back to the colors $base at the end
+    my $colored = sub {
+	my($a, $b, $base) = @_;
+	return '' if $a >= $b;
+	my $s = substr $plain, $a, 1;
+	$s .= $pre[$_] . substr($plain, $_, 1) for $a + 1 .. $b - 1;
+	my($first, $last) = @state[$a, $b - 1];
+	$s = "\e[m" . $first . $s if $first ne $base;
+	$s = $s . "\e[m" . $base if $last ne $base;
+	$s;
+    };
+
     my @match;
     my $code = ref $replacement eq 'CODE';
+    if ($code and $opt{colored}) {
+	my $plain_code = $replacement;
+	$replacement = sub {
+	    my $base = $state[$-[0]];
+	    my @cap = map {
+		defined $-[$_] ? $colored->($-[$_], $+[$_], $base) : undef
+	    } 0 .. $#-;
+	    _call_aliased($plain_code, \@cap, 0);
+	};
+    }
     if ($opt{global}) {
 	while ($plain =~ /$re/g) {
 	    push @match, [ $-[0], $+[0], $code ? $replacement->() : $replacement ];
@@ -57,13 +104,6 @@ sub ansi_replace {
     return $text unless @match;
 
     my $len = length $plain;
-    # $state[$p]: SGR state after the sequences just before character $p
-    my @state;
-    my $state = '';
-    for my $pre (@pre) {
-	$state = _sgr_state($state, $pre);
-	push @state, $state;
-    }
     my $out = '';
     my $p = 0;
     for my $m (@match) {

@@ -54,4 +54,21 @@ is R("\e[1maxb\e[m", qr/x/, "Y"), "\e[1maYb\e[m", 'plain replacement unchanged';
 like R("a\e[Kxb", qr/ax/, "\e[7mY\e[m"), qr/\e\[K/, 'non-SGR sequence in range kept';
 is R("\e[31mab\e[mcd", qr/bc/, "\e[7mX\e[m"), "\e[31ma\e[7mX\e[m\e[md", 'state at the end is reset';
 
+# colored => 1: captures keep their colors
+{
+    my $in = "\e[35mfile.c\e[36m:\e[32m12\e[36m:\e[mtext";
+    my $out = R($in, qr/^(.*?):(\d+):/, sub { "$2 $1: " }, colored => 1);
+    like $out, qr/\e\[32m12\e\[m\e\[35m file\.c: /, 'colored: swapped fields keep colors';
+    (my $plain = $out) =~ s/\e\[[\d;]*m//g;
+    is $plain, "12 file.c: text", 'colored: text';
+}
+like R("\e[31mab\e[32mcd\e[m", qr/.*/, sub { $& }, colored => 1), qr/\e\[32mcd/, 'colored: $& keeps inner color';
+is R("foo bar", qr/(\w+)/, sub { "[$1]" }, global => 1, colored => 1), "[foo] [bar]", 'colored: plain text unchanged';
+is R("ab", qr/(a)|(b)/, sub { defined $2 ? "2" : "1" }, global => 1, colored => 1), "12", 'colored: unmatched group stays undef';
+is R("\e[31mab\e[m", qr/^/, sub { "[$&]" }, colored => 1), "[]\e[31mab\e[m", 'colored: empty match';
+is R("\e[31mab\e[32mcd\e[m", qr/.*/, sub { $& }), "\e[31mabcd\e[32m\e[m", 'not colored without the option';
+R("\e[31mab\e[m", qr/(a)/, sub { $1 }, colored => 1);
+"xy" =~ /(x)/;
+is $1, 'x', 'colored: captures restored after the call';
+
 done_testing;
