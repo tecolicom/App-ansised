@@ -10,6 +10,22 @@ our @EXPORT_OK = qw(ansi_replace);
 use Text::ANSI::Fold 2.40 qw(:regex);
 
 my $seq_re = qr/${csi_re}|${ctrl_string_re}/;
+my $sgr_re = qr/\A\e\[[\d;:]*m\z/;
+
+##
+## SGR state after STATE is followed by the sequences in SEQS: the SGR
+## sequences since the last reset.
+##
+sub _sgr_state {
+    my($state, $seqs) = @_;
+    for my $seq ($seqs =~ /(${seq_re})/g) {
+	$seq =~ $sgr_re or next;
+	if    ($seq =~ /\A\e\[0*m\z/) { $state = '' }
+	elsif ($seq =~ /\A\e\[0*;/)    { $state = $seq }
+	else                         { $state .= $seq }
+    }
+    $state;
+}
 
 sub ansi_replace {
     my($text, $re, $replacement, %opt) = @_;
@@ -41,6 +57,13 @@ sub ansi_replace {
     return $text unless @match;
 
     my $len = length $plain;
+    # $state[$p]: SGR state after the sequences just before character $p
+    my @state;
+    my $state = '';
+    for my $pre (@pre) {
+	$state = _sgr_state($state, $pre);
+	push @state, $state;
+    }
     my $out = '';
     my $p = 0;
     for my $m (@match) {
@@ -52,7 +75,14 @@ sub ansi_replace {
 	    $pre[$s] = '';
 	    $p = $s;
 	} else {
-	    $out .= join '', $pre[$s], $r, @pre[$s + 1 .. $e - 1];
+	    my @inner = @pre[$s + 1 .. $e - 1];
+	    if ($r =~ /\e/) {
+		# the replacement may change the colors: reset, and give
+		# the colors at the end of the range again
+		my $state = $state[$e - 1];
+		@inner = ("\e[m", $state, map { /$sgr_re/ ? () : $_ } map { /${seq_re}/g } @inner);
+	    }
+	    $out .= join '', $pre[$s], $r, @inner;
 	    $p = $e;
 	}
     }

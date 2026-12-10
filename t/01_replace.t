@@ -48,4 +48,10 @@ is $n, 1, 'count: 1';
 R("abc", qr/z/, 'X', count => \my $m);
 is $m, 0, 'count: 0';
 
+# a replacement with sequences is followed by the colors at the end
+like R("\e[1maxb\e[m", qr/x/, "\e[7mX\e[m"), qr/\e\[7mX\e\[m\e\[m\e\[1mb/, 'colors restored after colored replacement';
+is R("\e[1maxb\e[m", qr/x/, "Y"), "\e[1maYb\e[m", 'plain replacement unchanged';
+like R("a\e[Kxb", qr/ax/, "\e[7mY\e[m"), qr/\e\[K/, 'non-SGR sequence in range kept';
+is R("\e[31mab\e[mcd", qr/bc/, "\e[7mX\e[m"), "\e[31ma\e[7mX\e[m\e[md", 'state at the end is reset';
+
 done_testing;
