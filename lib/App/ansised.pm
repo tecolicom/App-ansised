@@ -21,6 +21,7 @@ use Getopt::EX::Hashed 1.05; {
 
     has '+help' => sub {
 	pod2usage
+	    -exitval  => 0,
 	    -verbose  => 99,
 	    -sections => [ qw(SYNOPSIS VERSION) ];
     };
