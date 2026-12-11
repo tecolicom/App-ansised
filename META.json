@@ -47,7 +47,7 @@
             "Getopt::EX::Long" : "0",
             "Pod::Usage" : "0",
             "Text::ANSI::Fold" : "2.40",
-            "perl" : "v5.14.0"
+            "perl" : "v5.24.0"
          }
       },
       "test" : {

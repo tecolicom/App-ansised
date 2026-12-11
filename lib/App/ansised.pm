@@ -1,7 +1,7 @@
 package App::ansised;
 our $VERSION = "0.01";
 
-use v5.14;
+use v5.24;
 use warnings;
 
 use Encode;
